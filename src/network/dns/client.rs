@@ -69,14 +69,20 @@ impl Client {
 
     pub fn resolve(&mut self, ips: Vec<IpAddr>) {
         // Remove ips that are already being resolved
+        let mut pending = self.pending.lock().unwrap();
         let ips = ips
             .into_iter()
-            .filter(|ip| self.pending.lock().unwrap().insert(*ip))
+            .filter(|ip| pending.insert(*ip))
             .collect::<Vec<_>>();
 
-        if !ips.is_empty() {
-            // Discard the message if the channel is full; it will be retried eventually
-            let _ = self.tx.as_mut().unwrap().try_send(ips);
+        if ips.is_empty() {
+            return;
+        }
+
+        if let Err(err) = self.tx.as_mut().unwrap().try_send(ips) {
+            for ip in err.into_inner() {
+                pending.remove(&ip);
+            }
         }
     }
 
@@ -91,5 +97,30 @@ impl Drop for Client {
         // Do the Option dance to be able to drop the sender so that the receiver finishes and the thread can be joined
         drop(self.tx.take().unwrap());
         self.handle.take().unwrap().join().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retries_reverse_dns_when_queue_is_full() {
+        let (tx, mut rx) = mpsc::channel(1);
+        let mut client = Client {
+            cache: Default::default(),
+            pending: Default::default(),
+            tx: Some(tx),
+            handle: Some(std::thread::spawn(|| {})),
+        };
+        let queued = IpAddr::from([192, 0, 2, 1]);
+        let retried = IpAddr::from([192, 0, 2, 2]);
+
+        client.resolve(vec![queued]);
+        client.resolve(vec![queued, retried]);
+
+        assert_eq!(rx.try_recv(), Ok(vec![queued]));
+        client.resolve(vec![queued, retried, retried]);
+        assert_eq!(rx.try_recv(), Ok(vec![retried]));
     }
 }
