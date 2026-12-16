@@ -71,6 +71,7 @@ jobs:
           - linux-x64-musl
           - macos-aarch64
           - macos-x64
+          - windows-aarch64-msvc
           - windows-x64-msvc
         rust:
           - ${{ needs.get-msrv.outputs.msrv }}
@@ -106,6 +107,10 @@ jobs:
           - build: macos-x64
             os: macos-14
             target: x86_64-apple-darwin
+          - build: windows-aarch64-msvc
+            # native ARM64 runner; see https://github.com/actions/partner-runner-images
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
           - build: windows-x64-msvc
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -161,7 +166,7 @@ jobs:
 
       - name: Install npcap on Windows
         # PRs from other repositories cannot be trusted with repository secrets
-        if: matrix.os == 'windows-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: runner.os == 'Windows' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           NPCAP_OEM_URL: ${{ secrets.NPCAP_OEM_URL }}
         run: |
@@ -174,7 +179,7 @@ jobs:
         id: run_tests
         # npcap is needed to run tests on Windows, so unfortunately we cannot run tests
         # on PRs from other repositories
-        if: matrix.os != 'windows-latest' || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: runner.os != 'Windows' || github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           # make insta generate new snapshots in CI
           INSTA_UPDATE: new

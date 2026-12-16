@@ -61,6 +61,7 @@ jobs:
           - linux-x64-musl
           - macos-aarch64
           - macos-x64
+          - windows-aarch64-msvc
           - windows-x64-msvc
         include:
           - os: ubuntu-latest # default
@@ -92,6 +93,10 @@ jobs:
           - build: macos-x64
             os: macos-14
             target: x86_64-apple-darwin
+          - build: windows-aarch64-msvc
+            # native ARM64 runner; see https://github.com/actions/partner-runner-images
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
           - build: windows-x64-msvc
             os: windows-latest
             target: x86_64-pc-windows-msvc
