@@ -1,5 +1,6 @@
 use std::{collections::HashMap, net::IpAddr};
 
+mod cache;
 mod client;
 mod resolver;
 

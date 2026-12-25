@@ -3,6 +3,7 @@ use std::{
     net::IpAddr,
     sync::{Arc, Mutex},
     thread::{Builder, JoinHandle},
+    time::Instant,
 };
 
 use tokio::{
@@ -10,14 +11,14 @@ use tokio::{
     sync::mpsc::{self, Sender},
 };
 
-use crate::network::dns::{resolver::Lookup, IpTable};
+use crate::network::dns::{cache::Cache, resolver::Lookup, IpTable};
 
 type PendingAddrs = HashSet<IpAddr>;
 
 const CHANNEL_SIZE: usize = 1_000;
 
 pub struct Client {
-    cache: Arc<Mutex<IpTable>>,
+    cache: Arc<Mutex<Cache>>,
     pending: Arc<Mutex<PendingAddrs>>,
     tx: Option<Sender<Vec<IpAddr>>>,
     handle: Option<JoinHandle<()>>,
@@ -28,7 +29,7 @@ impl Client {
     where
         R: Lookup + Send + Sync + 'static,
     {
-        let cache = Arc::new(Mutex::new(IpTable::new()));
+        let cache = Arc::new(Mutex::new(Cache::default()));
         let pending = Arc::new(Mutex::new(PendingAddrs::new()));
         let (tx, mut rx) = mpsc::channel::<Vec<IpAddr>>(CHANNEL_SIZE);
 
@@ -47,9 +48,8 @@ impl Client {
                                 let pending = pending.clone();
 
                                 async move {
-                                    if let Some(name) = resolver.lookup(ip).await {
-                                        cache.lock().unwrap().insert(ip, name);
-                                    }
+                                    let name = resolver.lookup(ip).await;
+                                    cache.lock().unwrap().record(ip, name, Instant::now());
                                     pending.lock().unwrap().remove(&ip);
                                 }
                             });
@@ -67,7 +67,10 @@ impl Client {
         })
     }
 
-    pub fn resolve(&mut self, ips: Vec<IpAddr>) {
+    pub fn resolve(&mut self, mut ips: Vec<IpAddr>) {
+        let mut cache = self.cache.lock().unwrap();
+        cache.filter_retries(&mut ips, Instant::now());
+
         // Remove ips that are already being resolved
         let ips = ips
             .into_iter()
@@ -82,7 +85,7 @@ impl Client {
 
     pub fn cache(&mut self) -> IpTable {
         let cache = self.cache.lock().unwrap();
-        cache.clone()
+        cache.names.clone()
     }
 }
 
