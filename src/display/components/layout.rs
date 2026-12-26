@@ -27,6 +27,7 @@ fn top_app_and_bottom_split(rect: Rect) -> (Rect, Rect, Rect) {
 pub struct Layout<'a> {
     pub header: HeaderDetails<'a>,
     pub children: Vec<Table>,
+    pub stacked: bool,
     pub footer: HelpText,
 }
 
@@ -51,8 +52,7 @@ impl Layout<'_> {
         if rect.height < FIRST_HEIGHT_BREAKPOINT && rect.width < FIRST_WIDTH_BREAKPOINT {
             // if the space is not enough, we drop one element
             vec![rect]
-        } else if rect.width < FIRST_WIDTH_BREAKPOINT {
-            // if the horizontal space is not enough, we drop one element and we split horizontally
+        } else if self.stacked || rect.width < FIRST_WIDTH_BREAKPOINT {
             self.progressive_split(rect, vec![Direction::Vertical])
         } else {
             // by default we display two elements splitting vertically

@@ -135,6 +135,7 @@ where
                 paused,
             },
             children: self.get_tables_to_display(),
+            stacked: self.opts.stacked,
             footer: HelpText {
                 paused,
                 show_dns: self.state.show_dns,
