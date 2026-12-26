@@ -313,6 +313,28 @@ fn two_windows_split_horizontally() {
 }
 
 #[test]
+fn stacked_tables_on_a_wide_terminal() {
+    use clap::Parser;
+
+    let (_, draws, backend) = test_backend_factory(150, 40);
+    let opts = Opt::try_parse_from(["bandwhich", "-a", "-c", "--stacked"]).unwrap();
+    start(backend, os_input_output(sample_frames_short(), 1), opts);
+
+    let draws = draws.lock().unwrap();
+    let frame = &draws[0];
+    assert!(frame
+        .lines()
+        .nth(1)
+        .unwrap()
+        .starts_with("┌Utilization by remote address"));
+    assert!(frame
+        .lines()
+        .nth(20)
+        .unwrap()
+        .starts_with("┌Utilization by connection"));
+}
+
+#[test]
 fn two_windows_split_vertically() {
     let network_frames = vec![NetworkFrames::new(vec![
         None, // sleep

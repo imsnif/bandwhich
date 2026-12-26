@@ -53,6 +53,10 @@ pub struct RenderOpts {
     /// Show remote addresses table only
     pub addresses: bool,
 
+    #[arg(long)]
+    /// Stack two selected tables instead of showing them side by side
+    pub stacked: bool,
+
     #[arg(short, long, value_enum, default_value_t)]
     /// Choose a specific family of units
     pub unit_family: UnitFamily,
