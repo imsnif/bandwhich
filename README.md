@@ -173,6 +173,7 @@ Usage: bandwhich [OPTIONS]
 Options:
   -i, --interface <INTERFACE>      The network interface to listen on, eg. eth0
   -r, --raw                        Machine friendlier output
+      --duration <SECONDS>         Stop capturing and exit after the given number of seconds (only with --raw)
   -n, --no-resolve                 Do not attempt to resolve IPs to their hostnames
   -s, --show-dns                   Show DNS queries
   -d, --dns-server <DNS_SERVER>    A dns server ip to use instead of the system default
