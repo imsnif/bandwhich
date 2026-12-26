@@ -120,6 +120,9 @@ where
     let mut dns_client = os_input.dns_client;
 
     let raw_mode = opts.raw;
+    let deadline = opts
+        .duration
+        .map(|secs| Instant::now() + Duration::from_secs(secs));
 
     let network_utilization = Arc::new(Mutex::new(Utilization::new()));
     let ui = Arc::new(Mutex::new(Ui::new(terminal_backend, &opts)));
@@ -172,6 +175,12 @@ where
                         }
                     }
                     let render_duration = render_start_time.elapsed();
+                    if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                        // The sample rendered above already includes all traffic captured up to
+                        // the deadline, so it is the final sample of the capture.
+                        running.store(false, Ordering::Release);
+                        break;
+                    }
                     if render_duration < DISPLAY_DELTA {
                         park_timeout(DISPLAY_DELTA - render_duration);
                     }

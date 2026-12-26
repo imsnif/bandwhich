@@ -2,6 +2,7 @@ use std::{
     collections::HashMap,
     net::IpAddr,
     sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 use insta::assert_snapshot;
@@ -11,11 +12,12 @@ use pnet::{datalink::DataLinkReceiver, packet::Packet};
 use regex::Regex;
 
 use crate::{
+    cli::RenderOpts,
     start,
     tests::{
         cases::test_utils::{
-            build_tcp_packet, opts_raw, os_input_output_dns, os_input_output_stdout,
-            test_backend_factory,
+            build_tcp_packet, idle_events, opts_raw, os_input_output_dns, os_input_output_factory,
+            os_input_output_stdout, test_backend_factory,
         },
         fakes::{create_fake_dns_client, NetworkFrames},
     },
@@ -558,6 +560,75 @@ fn no_resolve_mode() {
         raw: true,
         no_resolve: true,
         ..Default::default()
+    };
+    start(backend, os_input, opts);
+    assert_snapshot!(format_raw_stdout(&stdout));
+}
+
+#[test]
+fn duration_stops_capture_at_deadline() {
+    let network_frames = vec![NetworkFrames::new(vec![Some(build_ip_tcp_packet(
+        "10.0.0.2",
+        "1.1.1.1",
+        443,
+        12345,
+        b"I am a fake tcp packet",
+    ))]) as Box<dyn DataLinkReceiver>];
+    let (_, _, backend) = test_backend_factory(190, 50);
+    let stdout = Arc::new(Mutex::new(Vec::new()));
+    let os_input = os_input_output_factory(
+        network_frames,
+        Some(stdout.clone()),
+        create_fake_dns_client(HashMap::new()),
+        idle_events(),
+    );
+    let opts = Opt {
+        duration: Some(1),
+        ..opts_raw()
+    };
+    let start_time = Instant::now();
+    start(backend, os_input, opts);
+    assert!(
+        start_time.elapsed() < Duration::from_secs(10),
+        "capture should stop by itself at the deadline"
+    );
+    assert_snapshot!(format_raw_stdout(&stdout));
+}
+
+#[test]
+fn duration_captures_final_cumulative_sample() {
+    let network_frames = vec![NetworkFrames::new(vec![
+        Some(build_ip_tcp_packet(
+            "10.0.0.2",
+            "1.1.1.1",
+            443,
+            12345,
+            b"I am a fake tcp packet",
+        )),
+        None, // sleep
+        Some(build_ip_tcp_packet(
+            "10.0.0.2",
+            "1.1.1.1",
+            443,
+            12345,
+            b"Another fake tcp packet",
+        )),
+    ]) as Box<dyn DataLinkReceiver>];
+    let (_, _, backend) = test_backend_factory(190, 50);
+    let stdout = Arc::new(Mutex::new(Vec::new()));
+    let os_input = os_input_output_factory(
+        network_frames,
+        Some(stdout.clone()),
+        create_fake_dns_client(HashMap::new()),
+        idle_events(),
+    );
+    let opts = Opt {
+        duration: Some(2),
+        render_opts: RenderOpts {
+            total_utilization: true,
+            ..Default::default()
+        },
+        ..opts_raw()
     };
     start(backend, os_input, opts);
     assert_snapshot!(format_raw_stdout(&stdout));

@@ -32,6 +32,14 @@ pub fn sleep_and_quit_events(sleep_num: usize) -> Box<TerminalEvents> {
     Box::new(TerminalEvents::new(events))
 }
 
+/// Terminal events that never include a quit key, so a capture can only stop on its own.
+pub fn idle_events() -> Box<dyn Iterator<Item = Event> + Send> {
+    Box::new(iter::from_fn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        None
+    }))
+}
+
 pub fn sleep_resize_and_quit_events(sleep_num: usize) -> Box<TerminalEvents> {
     let events = iter::repeat_n(None, sleep_num)
         .chain([
