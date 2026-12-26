@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Added
+
+* Add `--duration <SECONDS>` to stop raw captures after a fixed time #534 - @gyy147852qq-boop
+
 ### Fixed
 
 * Fix Ctrl+C handling to use SIGINT signal instead of keypress #491 - @chiranjeevi-max
